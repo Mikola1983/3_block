@@ -1,10 +1,13 @@
 package ru.hogwarts.school.model;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Objects;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 
 
 @Entity
@@ -14,6 +17,9 @@ public class Faculty {
     private long id;
     private String name;
     private String color;
+
+    @OneToMany(mappedBy = "faculty")
+    private Collection<Student> students = new ArrayList<>();
 
     @Override
     public String toString() {
@@ -58,5 +64,9 @@ public class Faculty {
 
     public void setColor(String color) {
         this.color = color;
+    }
+
+    public Collection<Student> getStudents() {
+        return students;
     }
 }

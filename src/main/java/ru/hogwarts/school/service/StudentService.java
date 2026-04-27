@@ -44,4 +44,14 @@ public class StudentService {
     public Collection<Student> getStudentsByAge(int age) {
         return studentRepository.findByAge(age);
     }
+
+    //
+    public Collection<Student> getStudentsByAgeMinMax(int agemin, int agemax) {
+        return studentRepository.findByAgeBetween(agemin, agemax);
+    }
+
+    // факультет студентов
+    public Student findStudentWithFaculty(Long id) {
+        return studentRepository.findById(id).orElse(null);
+    }
 }

@@ -40,8 +40,16 @@ public class FacultyService {
         return facultyRepository.findAll();
     }
 
-    // фильтрация по цвету
-    public Collection<Faculty> getFacultiesByColor(String color) {
-        return facultyRepository.findByColorIgnoreCase(color);
+    // фильтрация по имени или цвету
+    public Collection<Faculty> getFacultiesByNameOrColor(String name, String color) {
+        if ((name == null || name.isBlank()) && (color == null || color.isBlank())) {
+            return java.util.Collections.emptyList();
+        }
+        return facultyRepository.findByNameContainingIgnoreCaseOrColorContainingIgnoreCase(name, color);
+    }
+
+    // студенты факультета
+    public Faculty findFacultyWithStudents(Long id) {
+        return facultyRepository.findById(id).orElse(null);
     }
 }

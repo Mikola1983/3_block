@@ -3,6 +3,7 @@ package ru.hogwarts.school.controller;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ru.hogwarts.school.model.Faculty;
+import ru.hogwarts.school.model.Student;
 import ru.hogwarts.school.service.FacultyService;
 
 import java.util.Collection;
@@ -15,6 +16,11 @@ public class FacultyController {
 
     public FacultyController(FacultyService facultyService) {
         this.facultyService = facultyService;
+    }
+
+    @GetMapping
+    public ResponseEntity<Collection<Faculty>> getAllFaculties() {
+        return ResponseEntity.ok(facultyService.getAllFaculties());
     }
 
     @GetMapping("{id}")
@@ -46,17 +52,30 @@ public class FacultyController {
         return ResponseEntity.ok().build();
     }
 
-    @GetMapping
-    public ResponseEntity<Collection<Faculty>> getAllFaculties() {
-        return ResponseEntity.ok(facultyService.getAllFaculties());
-    }
-
-    @GetMapping("/by-color")
-    public ResponseEntity<Collection<Faculty>> getFacultiesByColor(@RequestParam String color) {
-        Collection<Faculty> faculties = facultyService.getFacultiesByColor(color);
-        if (faculties.isEmpty()){
+    @GetMapping("/search")
+    public ResponseEntity<Collection<Faculty>> searchFaculties(@RequestParam(required = false) String name,
+                                                               @RequestParam(required = false) String color) {
+        if ((name == null || name.isBlank()) && (color == null || color.isBlank())) {
+            return ResponseEntity.badRequest().body(java.util.Collections.emptyList());
+        }
+        Collection<Faculty> faculties = facultyService.getFacultiesByNameOrColor(name, color);
+        if (faculties.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(faculties);
     }
+
+    @GetMapping("{id}/students")
+    public ResponseEntity<Collection<Student>> getStudentsByFaculty(@PathVariable Long id) {
+        Faculty faculty = facultyService.findFacultyWithStudents(id);
+        if (faculty == null) {
+            return ResponseEntity.notFound().build();
+        }
+        Collection<Student> students = faculty.getStudents();
+        if (students.isEmpty()) {
+            return ResponseEntity.noContent().build(); // 204 No Content
+        }
+        return ResponseEntity.ok(students);
+    }
+
 }
