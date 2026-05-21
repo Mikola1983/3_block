@@ -1,6 +1,7 @@
 package ru.hogwarts.school.service;
 
 import org.springframework.stereotype.Service;
+import ru.hogwarts.school.model.Faculty;
 import ru.hogwarts.school.model.Student;
 import ru.hogwarts.school.repositories.StudentRepository;
 
@@ -10,9 +11,11 @@ import java.util.Collection;
 public class StudentService {
 
     private final StudentRepository studentRepository;
+    private final FacultyService facultyService;
 
-    public StudentService(StudentRepository studentRepository) {
+    public StudentService(StudentRepository studentRepository, FacultyService facultyService) {
         this.studentRepository = studentRepository;
+        this.facultyService = facultyService;
     }
 
     // создание студента
@@ -48,6 +51,23 @@ public class StudentService {
     //
     public Collection<Student> getStudentsByAgeMinMax(int agemin, int agemax) {
         return studentRepository.findByAgeBetween(agemin, agemax);
+    }
+
+    // запись студента на факультет
+    public Student addStudentToFaculty(Long studentId, Long facultyId) {
+        // Ищем студента
+        Student student = studentRepository.findById(studentId).orElse(null);
+        if (student == null) {
+            throw new IllegalArgumentException("Студент с ID " + studentId + " не найден");
+        }
+        // Ищем факультет
+        Faculty faculty = facultyService.findFaculty(facultyId);
+        if (faculty == null) {
+            throw new IllegalArgumentException("Факультет с ID " + facultyId + " не найден");
+        }
+        // Привязываем студента к факультету
+        student.setFaculty(faculty);
+        return studentRepository.save(student);
     }
 
     // факультет студентов

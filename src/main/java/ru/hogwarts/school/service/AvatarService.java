@@ -1,0 +1,142 @@
+package ru.hogwarts.school.service;
+
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import ru.hogwarts.school.model.Avatar;
+import ru.hogwarts.school.model.Student;
+import ru.hogwarts.school.repositories.AvatarRepository;
+import ru.hogwarts.school.repositories.StudentRepository;
+
+import javax.imageio.ImageIO;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+import static java.nio.file.StandardOpenOption.CREATE_NEW;
+
+@Service
+@Transactional
+public class AvatarService {
+
+    @Value("${avatars.dir.path}")
+    private String avatarsDir;
+
+    private final AvatarRepository avatarRepository;
+    private final StudentRepository studentRepository;
+
+    public AvatarService(AvatarRepository avatarRepository, StudentRepository studentRepository) {
+        this.avatarRepository = avatarRepository;
+        this.studentRepository = studentRepository;
+    }
+
+    @PostConstruct
+    public void init() {
+        Path directoryPath = Paths.get(avatarsDir);
+        if (!Files.exists(directoryPath)) {
+            try {
+                Files.createDirectories(directoryPath);
+                System.out.println("Директория для аватаров создана: " + avatarsDir);
+            } catch (IOException e) {
+                throw new RuntimeException("Не удалось создать директорию для аватаров: " + avatarsDir, e);
+            }
+        } else {
+            System.out.println("Директория для аватаров уже существует: " + avatarsDir);
+        }
+    }
+
+    public void uploadAvatar(Long studentId, MultipartFile avatarFile) throws IOException {
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+
+        Path filePath = Path.of(avatarsDir, +studentId + "." + getExtension(avatarFile.getOriginalFilename()));
+        Files.createDirectories(filePath.getParent());
+        Files.deleteIfExists(filePath);
+
+        try (InputStream is = avatarFile.getInputStream();
+             OutputStream os = Files.newOutputStream(filePath, CREATE_NEW);
+             BufferedInputStream bis = new BufferedInputStream(is, 1024);
+             BufferedOutputStream bos = new BufferedOutputStream(os, 1024);
+
+        ) {
+            bis.transferTo(bos);
+        }
+        Avatar avatar = findAvatar(studentId);
+        avatar.setStudent(student);
+        avatar.setFilePath(filePath.toString());
+        avatar.setFileSize(avatarFile.getSize());
+        avatar.setMediaType(avatarFile.getContentType());
+        avatar.setData(generateImagePreview(filePath));
+        avatarRepository.save(avatar);
+    }
+
+    public Avatar findAvatar(Long studentId) {
+        return avatarRepository.findByStudentId(studentId)
+                .orElseThrow(() -> new IllegalArgumentException("Не удалось найти аватар студента: " + studentId));
+    }
+
+    private byte[] generateImagePreview(Path filePath) {
+        try (InputStream is = Files.newInputStream(filePath);
+             BufferedInputStream bis = new BufferedInputStream(is, 1024);
+             ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+
+            BufferedImage image = ImageIO.read(bis);
+
+            // Проверка: если изображение не прочиталось
+            if (image == null) {
+                System.err.println("Не удалось прочитать изображение: " + filePath);
+                return new byte[0]; // Возвращаем пустой массив вместо ошибки
+            }
+
+            int height = image.getHeight() * 100 / image.getWidth(); // Безопасный расчёт
+            BufferedImage preview = new BufferedImage(100, height, image.getType() != 0 ? image.getType() : BufferedImage.TYPE_INT_RGB);
+
+            Graphics2D graphics = preview.createGraphics();
+            graphics.drawImage(image, 0, 0, 100, height, null);
+            graphics.dispose();
+
+            String extension = getExtension(filePath.getFileName().toString());
+            ImageIO.write(preview, extension, baos);
+            return baos.toByteArray();
+
+        } catch (IOException e) {
+            System.err.println("Ошибка при создании превью для: " + filePath + ", ошибка: " + e.getMessage());
+            return new byte[0];
+        } catch (IllegalArgumentException e) {
+            System.err.println("Неподдерживаемый тип изображения: " + filePath);
+            return new byte[0];
+        }
+    }
+
+    private String getExtension(String fileName) {
+        return fileName.substring(fileName.lastIndexOf(".") + 1);
+    }
+
+
+    public byte[] getAvatarFromDatabase(Long studentId) {
+        return avatarRepository.findByStudentId(studentId)
+                .map(Avatar::getData)
+                .orElse(null);
+    }
+
+    public byte[] getAvatarFromDirectory(Long studentId) throws IOException {
+        return avatarRepository.findByStudentId(studentId)
+                .map(avatar -> {
+                    File file = new File(avatar.getFilePath());
+                    if (!file.exists()) {
+                        return null;
+                    }
+                    try {
+                        return Files.readAllBytes(file.toPath());
+                    } catch (IOException e) {
+                        return null;
+                    }
+                })
+                .orElse(null);
+    }
+}

@@ -52,4 +52,5 @@ public class FacultyService {
     public Faculty findFacultyWithStudents(Long id) {
         return facultyRepository.findById(id).orElse(null);
     }
+
 }

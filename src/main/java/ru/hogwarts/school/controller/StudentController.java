@@ -83,4 +83,19 @@ public class StudentController {
         }
         return ResponseEntity.ok(faculty);
     }
+
+    @PostMapping("/to_faculty")
+    public ResponseEntity<Student> addStudentToFaculty(
+            @RequestParam Long studentId,
+            @RequestParam Long facultyId) {
+
+        try {
+            Student updatedStudent = studentService.addStudentToFaculty(studentId, facultyId);
+            return ResponseEntity.ok(updatedStudent);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(null);
+        }
+    }
+
 }
