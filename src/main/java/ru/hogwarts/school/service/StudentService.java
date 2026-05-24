@@ -6,6 +6,7 @@ import ru.hogwarts.school.model.Student;
 import ru.hogwarts.school.repositories.StudentRepository;
 
 import java.util.Collection;
+import java.util.List;
 
 @Service
 public class StudentService {
@@ -73,5 +74,18 @@ public class StudentService {
     // факультет студентов
     public Student findStudentWithFaculty(Long id) {
         return studentRepository.findById(id).orElse(null);
+    }
+
+    public long getTotalStudentCount() {
+        return studentRepository.countAllStudents();
+    }
+
+    public double getAverageStudentAge() {
+        Double averageAge = studentRepository.getAverageAge();
+        return averageAge != null ? averageAge : 0.0;
+    }
+
+    public List<Student> getLastFiveStudents() {
+        return studentRepository.findLastFiveStudents();
     }
 }

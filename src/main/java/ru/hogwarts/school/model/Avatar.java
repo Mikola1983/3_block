@@ -1,5 +1,6 @@
 package ru.hogwarts.school.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 @Entity
@@ -11,7 +12,7 @@ public class Avatar {
     private String filePath;
     private long fileSize;
     private String mediaType;
-
+    @JsonIgnore
     @Column(name = "data")
     private byte[] data;
     @OneToOne
