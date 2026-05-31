@@ -1,6 +1,8 @@
 package ru.hogwarts.school.service;
 
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -30,6 +32,7 @@ public class AvatarService {
     @Value("${avatars.dir.path}")
     private String avatarsDir;
 
+    private static final Logger logger = LoggerFactory.getLogger(AvatarService.class);
     private final AvatarRepository avatarRepository;
     private final StudentRepository studentRepository;
 
@@ -40,6 +43,7 @@ public class AvatarService {
 
     @PostConstruct
     public void init() {
+        logger.info("Was invoked method for initialize avatar directory");
         Path directoryPath = Paths.get(avatarsDir);
         if (!Files.exists(directoryPath)) {
             try {
@@ -54,36 +58,49 @@ public class AvatarService {
     }
 
     public void uploadAvatar(Long studentId, MultipartFile avatarFile) throws IOException {
-        Student student = studentRepository.findById(studentId)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+        logger.info("Was invoked method for upload avatar for student with id: {}", studentId);
+        try {
+            Student student = studentRepository.findById(studentId)
+                    .orElseThrow(() -> {
+                        logger.error("Student not found with id: {}", studentId);
+                        throw new IllegalArgumentException("Student not found");
+                    });
+            Path filePath = Path.of(avatarsDir, +studentId + "." + getExtension(avatarFile.getOriginalFilename()));
+            Files.createDirectories(filePath.getParent());
+            Files.deleteIfExists(filePath);
 
-        Path filePath = Path.of(avatarsDir, +studentId + "." + getExtension(avatarFile.getOriginalFilename()));
-        Files.createDirectories(filePath.getParent());
-        Files.deleteIfExists(filePath);
+            try (InputStream is = avatarFile.getInputStream();
+                 OutputStream os = Files.newOutputStream(filePath, CREATE_NEW);
+                 BufferedInputStream bis = new BufferedInputStream(is, 1024);
+                 BufferedOutputStream bos = new BufferedOutputStream(os, 1024);
 
-        try (InputStream is = avatarFile.getInputStream();
-             OutputStream os = Files.newOutputStream(filePath, CREATE_NEW);
-             BufferedInputStream bis = new BufferedInputStream(is, 1024);
-             BufferedOutputStream bos = new BufferedOutputStream(os, 1024);
-
-        ) {
-            bis.transferTo(bos);
+            ) {
+                bis.transferTo(bos);
+            }
+            Avatar avatar = findAvatar(studentId);
+            avatar.setStudent(student);
+            avatar.setFilePath(filePath.toString());
+            avatar.setFileSize(avatarFile.getSize());
+            avatar.setMediaType(avatarFile.getContentType());
+            avatar.setData(generateImagePreview(filePath));
+            avatarRepository.save(avatar);
+        } catch (IOException e) {
+            logger.error("Error occurred while uploading avatar for student id: {}, error: {}", studentId, e.getMessage());
+            throw e;
         }
-        Avatar avatar = findAvatar(studentId);
-        avatar.setStudent(student);
-        avatar.setFilePath(filePath.toString());
-        avatar.setFileSize(avatarFile.getSize());
-        avatar.setMediaType(avatarFile.getContentType());
-        avatar.setData(generateImagePreview(filePath));
-        avatarRepository.save(avatar);
     }
 
     public Avatar findAvatar(Long studentId) {
+        logger.debug("Was invoked method for find avatar for student with id: {}", studentId);
         return avatarRepository.findByStudentId(studentId)
-                .orElseThrow(() -> new IllegalArgumentException("Не удалось найти аватар студента: " + studentId));
+                .orElseThrow(() -> {
+                    logger.error("Avatar not found for student id: {}", studentId);
+                    throw new IllegalArgumentException("Не удалось найти аватар студента: " + studentId);
+                });
     }
 
     private byte[] generateImagePreview(Path filePath) {
+        logger.debug("Was invoked method for generate image preview for file: {}", filePath);
         try (InputStream is = Files.newInputStream(filePath);
              BufferedInputStream bis = new BufferedInputStream(is, 1024);
              ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
@@ -92,7 +109,7 @@ public class AvatarService {
 
             // Проверка: если изображение не прочиталось
             if (image == null) {
-                System.err.println("Не удалось прочитать изображение: " + filePath);
+                logger.warn("Failed to read image: {}", filePath);
                 return new byte[0]; // Возвращаем пустой массив вместо ошибки
             }
 
@@ -122,12 +139,14 @@ public class AvatarService {
 
 
     public byte[] getAvatarFromDatabase(Long studentId) {
+        logger.debug("Was invoked method for get avatar from database for student id: {}", studentId);
         return avatarRepository.findByStudentId(studentId)
                 .map(Avatar::getData)
                 .orElse(null);
     }
 
     public byte[] getAvatarFromDirectory(Long studentId) throws IOException {
+        logger.debug("Was invoked method for get avatar from directory for student id: {}", studentId);
         return avatarRepository.findByStudentId(studentId)
                 .map(avatar -> {
                     File file = new File(avatar.getFilePath());
@@ -144,6 +163,7 @@ public class AvatarService {
     }
 
     public Page<Avatar> getAllAvatars(int page, int size) {
+        logger.debug("Was invoked method for get all avatars, page: {}, size: {}", page, size);
         Pageable pageable = PageRequest.of(page, size);
         return avatarRepository.findAll(pageable);
     }
