@@ -7,6 +7,8 @@ import ru.hogwarts.school.model.Faculty;
 import ru.hogwarts.school.repositories.FacultyRepository;
 
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.Optional;
 
 @Service
 public class FacultyService {
@@ -67,4 +69,14 @@ public class FacultyService {
         return facultyRepository.findById(id).orElse(null);
     }
 
+    //Возвращает название самого длинного факультета.
+    //Если факультетов нет — возвращает пустую строку.
+    public String getLongestFacultyName() {
+        logger.debug("Was invoked method for find longest faculty name");
+        Optional<String> longestName = facultyRepository.findAll().stream()
+                .map(Faculty::getName)
+                .max(Comparator.comparingInt(String::length));
+
+        return longestName.orElse("");
+    }
 }

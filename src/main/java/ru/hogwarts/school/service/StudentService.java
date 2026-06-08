@@ -9,6 +9,7 @@ import ru.hogwarts.school.repositories.StudentRepository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class StudentService {
@@ -108,5 +109,24 @@ public class StudentService {
     public List<Student> getLastFiveStudents() {
         logger.debug("Was invoked method for get last five students");
         return studentRepository.findLastFiveStudents();
+    }
+
+    public List<String> getNamesStartingWithA() {
+        logger.debug("Was invoked method for get student names starting with 'A'");
+        return studentRepository.findAll().stream()
+                .map(Student::getName)                     // Извлекаем имя
+                .map(String::toUpperCase)                  // Приводим к верхнему регистру
+                .filter(name -> name.startsWith("A"))     // Фильтруем после toUpperCase
+                .sorted()                                  // Сортируем в алфавитном порядке
+                .collect(Collectors.toList());
+    }
+
+    //Возвращает средний возраст всех студентов.
+    public double getAverageAgeUsingFindAll() {
+        logger.debug("Was invoked method for calculate average age using findAll()");
+        return studentRepository.findAll().stream()
+                .mapToInt(Student::getAge)
+                .average()
+                .orElse(0.0);
     }
 }

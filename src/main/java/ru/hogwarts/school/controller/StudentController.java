@@ -119,4 +119,18 @@ public class StudentController {
         }
         return ResponseEntity.ok(lastFive);
     }
+
+    @GetMapping("/names-starting-with-a")
+    public ResponseEntity<List<String>> getNamesStartingWithA() {
+        List<String> names = studentService.getNamesStartingWithA();
+        if (names.isEmpty()) {
+            return ResponseEntity.noContent().build(); // 204 No Content, если нет подходящих имён
+        }
+        return ResponseEntity.ok(names);
+    }
+    @GetMapping("/average-age-using-findall")
+    public ResponseEntity<Double> getAverageAgeUsingFindAll() {
+        double averageAge = studentService.getAverageAgeUsingFindAll();
+        return ResponseEntity.ok(averageAge);
+    }
 }
