@@ -133,4 +133,79 @@ public class StudentController {
         double averageAge = studentService.getAverageAgeUsingFindAll();
         return ResponseEntity.ok(averageAge);
     }
+
+    //Эндпоинт для параллельного вывода имен студентов
+    @GetMapping("/students/print-parallel")
+    public ResponseEntity<String> printParallel() {
+        // Получаем всех студентов
+        List<Student> students = studentService.getAllStudent().stream()
+                .limit(6) // Берем первых 6 студентов для демонстрации
+                .toList();
+
+        if (students.size() < 6) {
+            return ResponseEntity.badRequest().body("Недостаточно студентов для демонстрации (требуется минимум 6)");
+        }
+
+        // Первые два имени выводим в основном потоке
+        System.out.println("Main thread - Student 1: " + students.get(0).getName());
+        System.out.println("Main thread - Student 2: " + students.get(1).getName());
+
+        // Имена третьего и четвертого студента выводим в параллельном потоке
+        Thread thread1 = new Thread(() -> {
+            System.out.println("Thread 1 - Student 3: " + students.get(2).getName());
+            System.out.println("Thread 1 - Student 4: " + students.get(3).getName());
+        });
+
+        // Имена пятого и шестого студента выводим в еще одном параллельном потоке
+        Thread thread2 = new Thread(() -> {
+            System.out.println("Thread 2 - Student 5: " + students.get(4).getName());
+            System.out.println("Thread 2 - Student 6: " + students.get(5).getName());
+        });
+
+        // Запускаем потоки
+        thread1.start();
+        thread2.start();
+
+        return ResponseEntity.ok("Имена студентов выводятся в консоль в параллельном режиме");
+    }
+
+    // Синхронизированный метод для вывода имени студента
+    private synchronized void printName(String name) {
+        System.out.println(name);
+    }
+
+    // Эндпоинт для вывода имен студентов с использованием synchronized
+    @GetMapping("/students/print-synchronized")
+    public ResponseEntity<String> printSynchronized() {
+        // Получаем всех студентов
+        List<Student> students = studentService.getAllStudent().stream()
+                .limit(6) // Берем первых 6 студентов для демонстрации
+                .toList();
+
+        if (students.size() < 6) {
+            return ResponseEntity.badRequest().body("Недостаточно студентов для демонстрации (требуется минимум 6)");
+        }
+
+        // Первые два имени выводим в основном потоке с использованием синхронизированного метода
+        printName("Main thread - Student 1: " + students.get(0).getName());
+        printName("Main thread - Student 2: " + students.get(1).getName());
+
+        // Имена третьего и четвертого студента выводим в параллельном потоке с использованием синхронизированного метода
+        Thread thread1 = new Thread(() -> {
+            printName("Thread 1 - Student 3: " + students.get(2).getName());
+            printName("Thread 1 - Student 4: " + students.get(3).getName());
+        });
+
+        // Имена пятого и шестого студента выводим в еще одном параллельном потоке с использованием синхронизированного метода
+        Thread thread2 = new Thread(() -> {
+            printName("Thread 2 - Student 5: " + students.get(4).getName());
+            printName("Thread 2 - Student 6: " + students.get(5).getName());
+        });
+
+        // Запускаем потоки
+        thread1.start();
+        thread2.start();
+
+        return ResponseEntity.ok("Имена студентов выводятся в консоль с использованием synchronized");
+    }
 }
